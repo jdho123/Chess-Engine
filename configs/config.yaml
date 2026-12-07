@@ -1,0 +1,52 @@
+# Dataset prep
+
+seed: 42
+
+data_dir: "data/processed"
+
+mate_value: 10000
+
+label_weights: false
+weight_bins: 50
+min_weight: 0.1
+max_weight: 10.0
+
+# Training
+
+input_dim: 32
+embedding_dim: 40960
+accumulator_dim: 256
+hidden_dim: 32
+buckets: 16
+
+test_split: 0.01
+block_length: 2048
+shuffle_buffer: 100000
+
+compression_type: "GZIP"
+weight_decay: 0.0001
+peak_lr: 0.001
+batch_size: 4096
+epochs: 10
+
+model_dir: "models"
+log_dir: "logs"
+
+# Quantization
+
+QA: 127
+QB: 64
+
+output_scale: 600
+weight_out_scale: 16
+
+model_path: "models/chess_eval.keras"
+
+header_output_path: "engine/include/nnue_weights.h"
+header_template_path: "quantize/nnue_weights.h.jinja"
+
+cpp_output_path: "engine/src/nnue_weights.cpp"
+cpp_template_path: "quantize/nnue_weights.cpp.jinja"
+
+constants_output_path: "engine/include/nnue_constants.h"
+constants_template_path: "quantize/nnue_constants.h.jinja"

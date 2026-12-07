@@ -6,7 +6,7 @@ set -e
 # Configuration 
 # ==========================================
 VENV_DIR=".venv"
-CONFIG_PATH="configs/quantize.yaml"
+CONFIG_PATH="configs/config.yaml"
 # ==========================================
 
 cd "$(dirname "$0")" || exit 1
