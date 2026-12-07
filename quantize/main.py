@@ -6,7 +6,7 @@ import yaml
 
 # pylint: disable=unused-import
 from train.model import SparseAccumulator, PerspectiveMerge, BucketedDense
-from quantize.export_header import export_to_header
+from quantize.export_header import export_weights, export_constants_to_header
 from quantize.quantize import quantize
 
 
@@ -47,12 +47,27 @@ def main(config_path: str):
         "OUTPUT_BIAS": quantize(out_b, QA * QO, np.int32),
     }
 
-    export_to_header(
+    export_weights(
         config["header_output_path"],
         config["cpp_output_path"],
         config["header_template_path"],
         config["cpp_template_path"],
         arrays_dict,
+    )
+
+    constants_dict = {
+        "NUM_BUCKETS": 8,
+        "MAX_MATERIAL": 78,
+        "MIN_MATERIAL": 0,
+        "SCALE_SHIFT_BITS": 6,
+        "MATE_VALUE": config["mate_value"],
+        "OUTPUT_SCALE": config["weight_out_scale"],
+    }
+
+    export_constants_to_header(
+        config["constants_output_path"],
+        config["constants_template_path"],
+        constants_dict,
     )
 
 

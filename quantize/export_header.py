@@ -27,7 +27,7 @@ NUMPY_TO_CPP = {
 }
 
 
-def export_to_header(
+def export_weights(
     header_output_path: str,
     cpp_output_path: str,
     header_template_path: str,
@@ -69,3 +69,43 @@ def export_to_header(
 
     with open(cpp_output_path, "w", encoding="utf-8") as f:
         f.write(template.render(layers=layer_data))
+
+
+PYTHON_TO_CPP = {
+    int: "int32_t",
+    float: "double",
+}
+
+
+def export_constants_to_header(
+    output_path: str,
+    template_path: str,
+    constants_dict: dict[str, int | list[int]],
+):
+    constants_data = []
+
+    for name, value in constants_dict.items():
+        if isinstance(value, list):
+            values = ", ".join(str(v) for v in value)
+            constants_data.append({
+                "name": name,
+                "value": values,
+                "type": "std::array<int32_t, " + str(len(value)) + ">",
+                "is_array": True,
+            })
+        else:
+            ctype = PYTHON_TO_CPP.get(type(value))
+            if ctype is None:
+                raise TypeError(f"Invalid constant type: {type(value)}")
+            constants_data.append({
+                "name": name,
+                "value": value,
+                "type": ctype,
+                "is_array": False,
+            })
+
+    with open(template_path, "r", encoding="utf-8") as f:
+        template = Template(f.read())
+
+    with open(output_path, "w", encoding="utf-8") as f:
+        f.write(template.render(constants=constants_data))
