@@ -1,5 +1,6 @@
 # pylint: disable=no-member
 import tensorflow as tf
+import math
 
 
 @tf.keras.utils.register_keras_serializable(package="custom_layers")
@@ -73,6 +74,7 @@ class BucketedDense(tf.keras.layers.Layer):
         min_material: int = 0,
         max_material: int = 78,
         activation: str = None,
+        kernel_constraint: tf.keras.constraints.Constraint = None,
         **kwargs
     ):
         super(BucketedDense, self).__init__(**kwargs)
@@ -85,6 +87,7 @@ class BucketedDense(tf.keras.layers.Layer):
         self.bias = None
 
         self.activation = tf.keras.activations.get(activation)
+        self.kernel_constraint = kernel_constraint
 
     def build(self, input_shape):
         feature_shape = input_shape[0]
@@ -95,6 +98,7 @@ class BucketedDense(tf.keras.layers.Layer):
             initializer="glorot_uniform",
             name="kernel",
             trainable=True,
+            constraint=self.kernel_constraint,
         )
 
         self.bias = self.add_weight(
@@ -146,9 +150,24 @@ class BucketedDense(tf.keras.layers.Layer):
                 "min_material": self.min_material,
                 "max_material": self.max_material,
                 "activation": tf.keras.activations.serialize(self.activation),
+                "kernel_constraint": tf.keras.constraints.serialize(
+                    self.kernel_constraint
+                ),
             }
         )
         return config
+
+
+@tf.keras.utils.register_keras_serializable(package="custom_layers")
+class Clip(tf.keras.constraints.Constraint):
+    def __init__(self, bound: float):
+        self.bound = bound
+
+    def __call__(self, w):
+        return tf.clip_by_value(w, -self.bound, self.bound)
+
+    def get_config(self):
+        return {"bound": self.bound}
 
 
 def build_model(
@@ -156,7 +175,10 @@ def build_model(
     embedding_dim: int,
     accumulator_dim: int,
     hidden_dim: int,
-    bucket_params: dict,
+    buckets: int,
+    max_hidden_weight: float,
+    max_out_weight: float,
+    output_scale: int,
 ) -> tf.keras.Model:
     white = tf.keras.Input(shape=(input_dim,), name="white")
     black = tf.keras.Input(shape=(input_dim,), name="black")
@@ -173,13 +195,19 @@ def build_model(
     merged = PerspectiveMerge()([acc_white, acc_black, turn])
     crelu1 = tf.keras.layers.ReLU(max_value=1.0)(merged)
 
-    hidden = tf.keras.layers.Dense(hidden_dim)(crelu1)
+    hidden = tf.keras.layers.Dense(
+        hidden_dim, kernel_constraint=Clip(max_hidden_weight)
+    )(crelu1)
     crelu2 = tf.keras.layers.ReLU(max_value=1.0)(hidden)
 
-    bucketed = BucketedDense(hidden_dim, **bucket_params)([crelu2, material_value])
+    bucketed = BucketedDense(
+        hidden_dim, num_buckets=buckets, kernel_constraint=Clip(max_hidden_weight)
+    )([crelu2, material_value])
     crelu3 = tf.keras.layers.ReLU(max_value=1.0)(bucketed)
 
-    output = tf.keras.layers.Dense(1, activation="sigmoid")(crelu3)
+    raw = tf.keras.layers.Dense(1, kernel_constraint=Clip(max_out_weight))(crelu3)
+    scaled = tf.keras.layers.Rescaling(output_scale * math.log(10) / 400)(raw)
+    output = tf.keras.layers.Activation("sigmoid")(scaled)
 
     model = tf.keras.Model(inputs=(white, black, material_value, turn), outputs=output)
 

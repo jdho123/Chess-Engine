@@ -1,5 +1,6 @@
 # pylint: disable=no-member
 import tensorflow as tf
+import numpy as np
 import argparse
 import logging
 import yaml
@@ -36,12 +37,20 @@ def main(config_path: str):
         config["compression_type"],
     )
 
+    int8_max = np.iinfo(np.int8).max
+    max_hidden_weight = int8_max / config["QB"]
+    QO = config["weight_out_scale"] * config["output_scale"] / config["QA"]
+    max_out_weight = int8_max / QO
+
     model = build_model(
         input_dim=config["input_dim"],
         embedding_dim=config["embedding_dim"],
         accumulator_dim=config["accumulator_dim"],
         hidden_dim=config["hidden_dim"],
-        bucket_params={"num_buckets": 32},
+        buckets=config["buckets"],
+        max_hidden_weight=max_hidden_weight,
+        max_out_weight=max_out_weight,
+        output_scale=config["output_scale"],
     )
     model.summary()
 
