@@ -1,0 +1,13 @@
+#pragma once
+#include <cstdint>
+#include <array>
+
+namespace NNUE {
+{% for constant in constants %}
+{% if constant.is_array %}
+    constexpr {{ constant.type }} {{ constant.name }} = { {{ constant.value }} };
+{% else %}
+    constexpr {{ constant.type }} {{ constant.name }} = {{ constant.value }};
+{% endif %}
+{% endfor %}
+}

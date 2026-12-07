@@ -6,7 +6,7 @@ import yaml
 
 # pylint: disable=unused-import
 from train.model import SparseAccumulator, PerspectiveMerge, BucketedDense
-from quantize.export_header import export_to_header
+from quantize.export_header import export_weights, export_constants_to_header
 from quantize.quantize import quantize
 
 
@@ -16,6 +16,7 @@ def main(config_path: str):
 
     QA = config["QA"]
     QB = config["QB"]
+    QO = config["weight_out_scale"] * config["output_scale"] / QA
 
     model = tf.keras.models.load_model(config["model_path"])
 
@@ -36,22 +37,37 @@ def main(config_path: str):
     out_w, out_b = output_dense.get_weights()
 
     arrays_dict = {
-        "ACCUMULATOR_WEIGHTS": quantize(acc_w.transpose(), QA, np.int16),
+        "ACCUMULATOR_WEIGHTS": quantize(acc_w, QA, np.int16),
         "ACCUMULATOR_BIAS": quantize(acc_b, QA, np.int16),
         "HIDDEN_WEIGHTS": quantize(hidden_w.transpose(), QB, np.int8),
         "HIDDEN_BIAS": quantize(hidden_b, QA * QB, np.int32),
         "BUCKETED_WEIGHTS": quantize(bucket_w.transpose(0, 2, 1), QB, np.int8),
         "BUCKETED_BIAS": quantize(bucket_b, QA * QB, np.int32),
-        "OUTPUT_WEIGHTS": quantize(out_w.transpose(), QB, np.int8),
-        "OUTPUT_BIAS": quantize(out_b, QA * QB, np.int32),
+        "OUTPUT_WEIGHTS": quantize(out_w.transpose(), QO, np.int8),
+        "OUTPUT_BIAS": quantize(out_b, QA * QO, np.int32),
     }
 
-    export_to_header(
+    export_weights(
         config["header_output_path"],
         config["cpp_output_path"],
         config["header_template_path"],
         config["cpp_template_path"],
         arrays_dict,
+    )
+
+    constants_dict = {
+        "NUM_BUCKETS": 8,
+        "MAX_MATERIAL": 78,
+        "MIN_MATERIAL": 0,
+        "SCALE_SHIFT_BITS": 6,
+        "MATE_VALUE": config["mate_value"],
+        "OUTPUT_SCALE": config["weight_out_scale"],
+    }
+
+    export_constants_to_header(
+        config["constants_output_path"],
+        config["constants_template_path"],
+        constants_dict,
     )
 
 
