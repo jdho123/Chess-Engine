@@ -33,6 +33,10 @@ def main(config_path: str):
         config["test_split"],
         config["block_length"],
         config["shuffle_buffer"],
+        config["label_weights"],
+        config["weight_bins"],
+        config["min_weight"],
+        config["max_weight"],
         config["seed"],
         config["compression_type"],
     )
