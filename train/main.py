@@ -69,11 +69,13 @@ def main(config_path: str):
         decay_steps=total_steps - steps_per_train_pass,
         warmup_target=config["peak_lr"],
         warmup_steps=steps_per_train_pass,
-        alpha=0.0,
+        alpha=0.001,
     )
 
     model.compile(
-        optimizer=tf.keras.optimizers.Adam(learning_rate=lr_schedule),
+        optimizer=tf.keras.optimizers.AdamW(
+            learning_rate=lr_schedule, weight_decay=config["weight_decay"]
+        ),
         loss=tf.keras.losses.MeanSquaredError(),
         metrics=["mae", tf.keras.metrics.RootMeanSquaredError(name="rmse")],
         jit_compile=True,
@@ -83,9 +85,6 @@ def main(config_path: str):
     os.makedirs(config["log_dir"], exist_ok=True)
 
     callbacks = [
-        tf.keras.callbacks.EarlyStopping(
-            monitor="val_loss", patience=10, restore_best_weights=True, verbose=1
-        ),
         tf.keras.callbacks.ModelCheckpoint(
             filepath=os.path.join(config["model_dir"], "chess_eval.keras"),
             save_best_only=True,
