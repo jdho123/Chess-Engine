@@ -1,5 +1,6 @@
 import numpy as np
 import orjson
+import chess
 
 
 class ChessFeatureExtractor:
@@ -79,10 +80,14 @@ class ChessFeatureExtractor:
         self.black_indices.fill(self.INT16_MAX)
         self.pieces_sq.fill(0)
 
+        if not self._is_quiet(raw_sample["fen"]):
+            return None
+
         if not self._parse_fen(raw_sample["fen"]):
             return None
 
-        self._parse_eval(raw_sample["evals"])
+        if not self._parse_eval(raw_sample["evals"]):
+            return None
 
         return (
             self.white_indices,
@@ -91,6 +96,29 @@ class ChessFeatureExtractor:
             self.turn,
             self.score,
         )
+
+    def _is_quiet(self, fen: str) -> bool:
+        board = chess.Board(fen)
+
+        if board.is_check():
+            return False
+
+        try:
+            next(board.generate_legal_captures())
+            return False
+        except StopIteration:
+            pass
+
+        turn = board.turn
+        pawn_rank = chess.BB_RANK_7 if turn == chess.WHITE else chess.BB_RANK_2
+        promotable_pawns = board.pawns & board.occupied_co[turn] & pawn_rank
+
+        if promotable_pawns:
+            for move in board.generate_pseudo_legal_moves():
+                if move.promotion and board.is_legal(move):
+                    return False
+
+        return True
 
     def _parse_fen(self, fen: str):
         fen_parts = fen.split(" ", 2)
@@ -144,17 +172,13 @@ class ChessFeatureExtractor:
 
         if "cp" in best_pv:
             score_cp = float(best_pv["cp"])
-        elif "mate" in best_pv:
-            mate_in = best_pv["mate"]
+            if not self.turn[0]:
+                score_cp = -score_cp
+            score = 1.0 / (1.0 + 10.0 ** (-score_cp / 400.0))
 
-            if mate_in > 0:
-                score_cp = 10000.0 - (mate_in * 10.0)
-            else:
-                score_cp = -10000.0 - (mate_in * 10.0)
         else:
-            score_cp = 0.0
+            return None
 
-        if not self.turn[0]:
-            score_cp = -score_cp
+        self.score[0] = max(min(score, 0.999), 0.001)
 
-        self.score[0] = 1.0 / (1.0 + 10.0 ** (-score_cp / 400.0))
+        return True
