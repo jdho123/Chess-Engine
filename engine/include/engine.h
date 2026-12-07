@@ -16,7 +16,7 @@ private:
     chess::Board board;
     NNUE::NNUE nnue;
     SearchClock clock;
-    TranspositionTable tt{1024};
+    TranspositionTable tt{2048};
     std::thread search_thread;
     SearchContext ctx;
     
