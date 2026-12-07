@@ -142,7 +142,7 @@ int search(
         return 0;
     }
     
-    uint64_t zobrist_hash = board.zobrist();
+    uint64_t zobrist_hash = board.hash();
     TTEntry entry;
     chess::Move best_move = chess::Move::NO_MOVE;
 
@@ -412,7 +412,7 @@ SearchResult find_best_move(chess::Board& board, NNUE::NNUE& nnue, int max_depth
             TTFlag flag = (best_value <= original_alpha) ? TTFlag::UPPER
                         : (best_value >= beta)           ? TTFlag::LOWER
                         : TTFlag::EXACT;
-            tt.store(board.zobrist(), best_value, iter_best_move, depth, flag);
+            tt.store(board.hash(), best_value, iter_best_move, depth, flag);
 
             if (best_value <= original_alpha) {
                 window *= 2;
@@ -462,7 +462,7 @@ int quiescence_search(
     SearchContext& ctx, 
     TranspositionTable& tt
 ) {
-    uint64_t zobrist_hash = board.zobrist();
+    uint64_t zobrist_hash = board.hash();
     TTEntry entry;
     chess::Move tt_move = chess::Move::NO_MOVE;
 
