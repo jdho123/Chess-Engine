@@ -86,7 +86,8 @@ class ChessFeatureExtractor:
         if not self._parse_fen(raw_sample["fen"]):
             return None
 
-        self._parse_eval(raw_sample["evals"])
+        if not self._parse_eval(raw_sample["evals"]):
+            return None
 
         return (
             self.white_indices,
@@ -171,17 +172,13 @@ class ChessFeatureExtractor:
 
         if "cp" in best_pv:
             score_cp = float(best_pv["cp"])
-        elif "mate" in best_pv:
-            mate_in = best_pv["mate"]
+            if not self.turn[0]:
+                score_cp = -score_cp
+            score = 1.0 / (1.0 + 10.0 ** (-score_cp / 400.0))
 
-            if mate_in > 0:
-                score_cp = 10000.0 - (mate_in * 10.0)
-            else:
-                score_cp = -10000.0 - (mate_in * 10.0)
         else:
-            score_cp = 0.0
+            return None
 
-        if not self.turn[0]:
-            score_cp = -score_cp
+        self.score[0] = max(min(score, 0.999), 0.001)
 
-        self.score[0] = 1.0 / (1.0 + 10.0 ** (-score_cp / 400.0))
+        return True
