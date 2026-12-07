@@ -11,7 +11,7 @@ OUTPUT_DIR="data/processed"
 TARGET_MB=100
 BATCH_SIZE=256
 COMPRESSION_TYPE="GZIP"
-DOWNLOAD_LINK="https://database.lichess.org/lichess_db_eval.jsonl.zst"
+DOWNLOAD_URL="https://database.lichess.org/lichess_db_eval.jsonl.zst"
 # ==========================================
 
 cd "$(dirname "$0")" || exit 1
