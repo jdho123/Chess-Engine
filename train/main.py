@@ -1,5 +1,6 @@
 # pylint: disable=no-member
 import tensorflow as tf
+import numpy as np
 import argparse
 import logging
 import yaml
@@ -32,16 +33,28 @@ def main(config_path: str):
         config["test_split"],
         config["block_length"],
         config["shuffle_buffer"],
+        config["label_weights"],
+        config["weight_bins"],
+        config["min_weight"],
+        config["max_weight"],
         config["seed"],
         config["compression_type"],
     )
+
+    int8_max = np.iinfo(np.int8).max
+    max_hidden_weight = int8_max / config["QB"]
+    QO = config["weight_out_scale"] * config["output_scale"] / config["QA"]
+    max_out_weight = int8_max / QO
 
     model = build_model(
         input_dim=config["input_dim"],
         embedding_dim=config["embedding_dim"],
         accumulator_dim=config["accumulator_dim"],
         hidden_dim=config["hidden_dim"],
-        bucket_params={"num_buckets": 32},
+        buckets=config["buckets"],
+        max_hidden_weight=max_hidden_weight,
+        max_out_weight=max_out_weight,
+        output_scale=config["output_scale"],
     )
     model.summary()
 
@@ -56,11 +69,13 @@ def main(config_path: str):
         decay_steps=total_steps - steps_per_train_pass,
         warmup_target=config["peak_lr"],
         warmup_steps=steps_per_train_pass,
-        alpha=0.0,
+        alpha=0.001,
     )
 
     model.compile(
-        optimizer=tf.keras.optimizers.Adam(learning_rate=lr_schedule),
+        optimizer=tf.keras.optimizers.AdamW(
+            learning_rate=lr_schedule, weight_decay=config["weight_decay"]
+        ),
         loss=tf.keras.losses.MeanSquaredError(),
         metrics=["mae", tf.keras.metrics.RootMeanSquaredError(name="rmse")],
         jit_compile=True,
@@ -70,9 +85,6 @@ def main(config_path: str):
     os.makedirs(config["log_dir"], exist_ok=True)
 
     callbacks = [
-        tf.keras.callbacks.EarlyStopping(
-            monitor="val_loss", patience=10, restore_best_weights=True, verbose=1
-        ),
         tf.keras.callbacks.ModelCheckpoint(
             filepath=os.path.join(config["model_dir"], "chess_eval.keras"),
             save_best_only=True,
